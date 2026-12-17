@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- The sun on the horizon, as on the azan screen. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="320dp" android:height="180dp"
+    android:viewportWidth="320" android:viewportHeight="180">
+    <path android:fillColor="#0E1730" android:pathData="M0,0h320v180h-320z" />
+    <path android:fillColor="#F5B83D" android:pathData="M105,120a55,55 0,0 1,110 0z" />
+    <path android:fillColor="#0A1124" android:pathData="M0,120h320v60h-320z" />
+    <path android:fillColor="#F4F1E8" android:pathData="M0,118h320v3h-320z" />
+</vector>

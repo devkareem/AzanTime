@@ -1,0 +1,59 @@
+#!/usr/bin/env bash
+# Installs the app on the TV and grants what TCL and Android do not offer in the TV's menus.
+#   scripts/install-tv.sh 192.168.1.50          a TV on the same Wi-Fi
+#   scripts/install-tv.sh 192.168.1.50:37123    with a port, for Wireless debugging
+#   scripts/install-tv.sh emulator-5554         an emulator or USB device
+# Safe to run again at any time, for example after a TV update resets a permission.
+set -euo pipefail
+
+APP=com.azantime.tv
+ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
+APK="$ROOT/app/build/outputs/apk/debug/app-debug.apk"
+ADB="$(command -v adb || echo "$HOME/Library/Android/sdk/platform-tools/adb")"
+TARGET="${1:-}"
+
+[ -n "$TARGET" ] || { echo "Give the TV's IP address, for example: scripts/install-tv.sh 192.168.1.50"; exit 1; }
+[ -x "$ADB" ] || { echo "adb was not found. Install Android Studio's platform tools."; exit 1; }
+[ -f "$APK" ] || { echo "Building the app first..."; (cd "$ROOT" && ./gradlew -q :app:assembleDebug); }
+
+if [[ "$TARGET" =~ ^[0-9.]+(:[0-9]+)?$ ]]; then
+  [[ "$TARGET" == *:* ]] || TARGET="$TARGET:5555"
+  echo "Connecting to $TARGET. If the TV asks to allow debugging, choose Allow."
+  "$ADB" connect "$TARGET" >/dev/null || true
+  for _ in $(seq 1 30); do
+    [ "$("$ADB" -s "$TARGET" get-state 2>/dev/null || true)" = device ] && break
+    sleep 2
+  done
+fi
+[ "$("$ADB" -s "$TARGET" get-state 2>/dev/null || true)" = device ] || {
+  echo "Could not reach $TARGET. Check the address, that USB or Wireless debugging is on, and that you chose Allow."; exit 1; }
+
+tv() { "$ADB" -s "$TARGET" shell "$@" </dev/null; }
+
+echo "TV: $(tv getprop ro.product.manufacturer) $(tv getprop ro.product.model), Android $(tv getprop ro.build.version.release)"
+echo "Build: $(tv getprop ro.build.fingerprint)"
+"$ADB" -s "$TARGET" install -r "$APK" >/dev/null && echo "Installed."
+
+tv appops set "$APP" SYSTEM_ALERT_WINDOW allow
+# TCL's own two switches. Auto start covers restarts; associated start covers the app's own alarm waking it once TCL
+# has closed it. The names depend on the firmware, and other brands have neither.
+for op in AUTO_START APP_AUTO_START ASSOC_START APP_ASSOC_START; do tv appops set "$APP" "$op" allow >/dev/null 2>&1 || true; done
+# Keeps the app's clock running in standby. The app turns off every notification type, so it receives none.
+tv cmd notification allow_listener "$APP/$APP.KeeperService"
+# Android saves these grants to storage only later, so a power cut soon after installing would lose them.
+tv appops write-settings >/dev/null
+# Opened once so Android delivers restart events to it.
+tv am start -n "$APP/.MainActivity" >/dev/null
+
+echo
+echo "Permissions now in place:"
+OPS="$(tv appops get "$APP" 2>/dev/null || true)"
+ok=0
+if grep -q 'SYSTEM_ALERT_WINDOW: allow' <<<"$OPS"; then echo "  yes  appear over other apps"; else echo "  NO   appear over other apps"; ok=1; fi
+if [[ "$(tv getprop ro.product.manufacturer)" == *TCL* ]]; then
+  if grep -qE '(APP_)?AUTO_START: allow' <<<"$OPS"; then echo "  yes  start after a restart (TCL)"; else echo "  NO   start after a restart (TCL)"; ok=1; fi
+  if grep -qE '(APP_)?ASSOC_START: allow' <<<"$OPS"; then echo "  yes  start for its own alarm (TCL)"; else echo "  NO   start for its own alarm (TCL)"; ok=1; fi
+fi
+if tv settings get secure enabled_notification_listeners | grep -q "$APP/"; then echo "  yes  clock kept running in standby"; else echo "  NO   clock kept running in standby"; ok=1; fi
+if tv dumpsys tv_input | grep -q "$APP/.PlaceholderInputService"; then echo "  yes  restart after a power cut helper"; else echo "  NO   restart after a power cut helper"; ok=1; fi
+exit $ok

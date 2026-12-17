@@ -1,0 +1,11 @@
+.DS_Store
+.gradle/
+build/
+local.properties
+.idea/
+*.apk
+*.keystore
+# Recordings have no clear licence, so none are committed
+*.mp3
+*.ogg
+*.m4a
