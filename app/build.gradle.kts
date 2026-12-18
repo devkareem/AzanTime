@@ -53,3 +53,15 @@ dependencies {
     androidTestImplementation(libs.androidx.test.runner)
     androidTestImplementation(libs.androidx.junit)
 }
+
+// The on-device tests erase the app's settings, and Gradle removes the app afterwards. Run on a real TV they wipe
+// its setup, so they only run when ANDROID_SERIAL names an emulator.
+tasks.matching { it.name.startsWith("connected") && it.name.endsWith("AndroidTest") }.configureEach {
+    doFirst {
+        val serial = System.getenv("ANDROID_SERIAL").orEmpty()
+        check(serial.startsWith("emulator-")) {
+            "Set ANDROID_SERIAL to an emulator, for example ANDROID_SERIAL=emulator-5554. " +
+                "These tests erase the app's settings and remove the app, so they must never run on a real TV."
+        }
+    }
+}

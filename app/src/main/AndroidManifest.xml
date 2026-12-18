@@ -46,6 +46,9 @@
 
         <receiver android:name=".AlarmReceiver" android:exported="false" />
 
+        <!-- Receives nothing. Switched on and off by ClockGuard to make Android reconnect the clock service. -->
+        <receiver android:name=".RebindSwitch" android:enabled="false" android:exported="false" />
+
         <receiver android:name=".RearmReceiver" android:exported="true">
             <intent-filter>
                 <action android:name="android.intent.action.BOOT_COMPLETED" />

@@ -60,7 +60,9 @@ Started 17 December 2026. Build `TCL/G10_4K_US/G10:14/UTT2.250416.001/AU12`.
 | Standby, 1 minute, alarm only | **Too late.** Due 17:33:53, delivered 17:36:30. The app then woke the TV and played, 2 min 38 s late. |
 | Standby, 1 minute, with the clock service | Passed. Noticed 0.03 s after the due time, woke the TV and was playing after 1.0 s. The app's process stayed alive throughout. The Mac was connected over ADB, which may have helped keep the TV awake. |
 | Standby, 1 minute, sound held until the picture is up | Passed, and the owner confirmed both picture and sound. Sound 5.8 s after the due time. |
-| Standby: 1 hour, 8 hours | |
+| Standby overnight, about 8 hours (Fajr, 18 December) | **Played, but 4 min 11 s late.** Due 06:06:00, noticed 06:10:11 by the alarm, not by the clock service. The TV woke and played the azan and the dua in full. One more minute and it would have been skipped as too late. |
+| Standby, 13 minutes after an update (Al-Kahf, 18 December) | Passed. Due 11:27:00, noticed by the clock service 12 ms late, the TV woke and the recitation was playing by 11:27:08. |
+| Standby: 1 hour | |
 | Unplugged for 10 seconds, app not opened | |
 | Does the screen go back to standby by itself, and after how long | |
 
@@ -84,6 +86,27 @@ Started 17 December 2026. Build `TCL/G10_4K_US/G10:14/UTT2.250416.001/AU12`.
 - **The processor stays on in standby almost all the time.** Statistics covering 45.9 days show 45.1 days awake, so about 18.5 hours asleep in total. The log also ran without a gap through the standby test. A process that is still alive could keep time itself, though not during those sleeps.
 - Low Power Standby was not active when checked. The TV had been up for 29 days, so its normal standby keeps Android running.
 - Idle screen timeout is 10 minutes and the sleep timeout about 19 minutes.
+
+### First night (17 to 18 December 2026)
+
+Fajr was due at 06:06:00 and played at 06:10:11. The azan and dua then played in full from standby and the TV was handed back. What the TV's own records show:
+
+- **The clock service was not running, from about 21:41 until the update at 11:14 the next day.** Android had stopped reconnecting it. The app itself was started twice in that time (01:21 and 06:33, when the TV went to sleep with the app's screen on top) and both times came up without its clock.
+- **Why Android gave up is not recorded**, because the TV's log had rolled over. No crash of the app is on record. The evening was very short of memory: two system apps stopped responding at 22:09 and 22:35. The likely path is that starting the app's process for the service timed out, Android took the service down, retried once ten seconds later, and after a second failure does not try again until something makes it look. That last rule was reproduced on a plain Android 14 emulator.
+- **The processor does not sleep.** Running time and elapsed time since the last restart, 30 days earlier, differ by 6 ms. So a clock inside a live process is exact; the stay-awake lock is not what matters.
+- **In a long standby the TV delivers held-back alarms once an hour.** Overnight they went out at 04:10, 05:10 and 06:10. Android's alarm manager marked Fajr due at 06:06:00.000 exactly and then held it, because the TV turns every app's alarm into the kind that waits (`delay_nonwakeup_alarms_while_screen_off=true`; the longest wait this TV has recorded is 1 h 28 min). Fajr was 4 minutes late only because 06:06 is close to 06:10. A prayer at another minute would have been up to an hour late and skipped.
+
+### The fix (18 December 2026)
+
+- **The app now reconnects its own clock.** Whenever any part of it runs, it checks a few seconds later that the clock service is running too, and every minute after that. If not, it switches a do-nothing part of itself on or off, which makes Android look at its listeners again and connect the missing one. The clock service itself is never switched off, since newer Android versions may take its access away for that.
+- **A nudge every 15 minutes** starts the app again if the TV has closed it, puts the clock back, and arms the alarm again if Android no longer holds it. Android repeats the nudge by itself.
+- **The readiness check tells the truth.** It used to say the clock was running whenever the access was granted. It now looks at the clock itself.
+- Tested on the emulator by crashing the app until Android gave up on the service (16 times): opened once after that, the app noticed after 3 s and the clock was back 2 s later, before Android's own single retry.
+- **The TV no longer holds alarms back.** With the app closed in a long standby, the nudge was itself held for up to an hour. The owner agreed to the TV-wide setting `device_config put alarm_manager delay_nonwakeup_alarms_while_screen_off false`, applied at 12:00 on 18 December and confirmed in the alarm manager's own state. `scripts/install-tv.sh` now sets it on TCL TVs and reports it. Whether it survives a restart and Google's settings sync is not known yet.
+
+### A test run that reached the TV (18 December 2026, 11:47)
+
+Gradle runs the on-device tests on every connected device, and the TV was still connected from the update. The tests erased the app's settings there, Gradle then removed the app, Al-Kahf stopped about 20 minutes in, and the volume was left at 60. Put right within four minutes: volume back to 8 with the volume key (the TV ignores a volume set over ADB), app reinstalled, the detected city confirmed, Dhuhr armed, recordings downloaded again. The owner's other choices and the history were lost. The tests now refuse to run unless `ANDROID_SERIAL` names an emulator.
 
 ## Google TV emulator, while taking screenshots (18 December 2026)
 

@@ -64,6 +64,7 @@ class MainActivity : ComponentActivity() {
         // In case an azan was cut short and its volume could not be put back from the background.
         if (!PlaybackActivity.isOpen) Volume(this).restore()
         radioWasOn = false
+        ClockGuard.watch(this)
     }
 
     /** Radio plays only while this app is on screen. */

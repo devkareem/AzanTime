@@ -24,7 +24,9 @@ class KeeperService : NotificationListenerService() {
 
     override fun onCreate() {
         super.onCreate()
+        running = true
         EventLog.add(this, "Clock started")
+        AlarmScheduler.armNudge(this)
         // The TV's processor sleeps now and then in standby, and a sleeping processor cannot watch the clock.
         awake = getSystemService(PowerManager::class.java)
             .newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "azantime:clock")
@@ -66,11 +68,16 @@ class KeeperService : NotificationListenerService() {
         AlarmScheduler.prefs(this).unregisterOnSharedPreferenceChangeListener(onScheduleChanged)
         awake.release()
         EventLog.add(this, "Clock stopped")
+        running = false
         super.onDestroy()
     }
 
-    private companion object {
-        const val STEP_MS = 15_000L
-        const val RETRY_MS = 10 * 60_000L
+    companion object {
+        /** True while the clock is being watched in this process. */
+        @Volatile var running = false
+            private set
+
+        private const val STEP_MS = 15_000L
+        private const val RETRY_MS = 10 * 60_000L
     }
 }

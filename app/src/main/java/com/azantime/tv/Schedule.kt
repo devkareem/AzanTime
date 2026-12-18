@@ -29,6 +29,14 @@ object Schedule {
         }
     }
 
+    /** Arms again when something is due to be armed and Android no longer holds its alarm, or its time has passed. */
+    fun repair(context: Context) {
+        val dueAt = AlarmScheduler.dueAt(context)
+        if (dueAt == null && SettingsStore.load(context) == null) return
+        val passed = dueAt != null && dueAt < System.currentTimeMillis() - NextEvent.TOO_LATE.toMillis()
+        if (dueAt == null || passed || !AlarmScheduler.alarmIsSet(context)) refresh(context, "Repair")
+    }
+
     /** Remembers an event so that no restart or settings change plays it again, then arms the one after it. */
     fun played(context: Context, id: String) {
         if (id != AlarmScheduler.TEST_ID) remember(context, listOf(id))

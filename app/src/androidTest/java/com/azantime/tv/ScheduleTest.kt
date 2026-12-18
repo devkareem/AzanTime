@@ -1,6 +1,7 @@
 package com.azantime.tv
 
 import android.app.AlarmManager
+import android.app.PendingIntent
 import android.content.Context
 import android.content.Intent
 import androidx.test.ext.junit.runners.AndroidJUnit4
@@ -13,6 +14,8 @@ import com.azantime.tv.prayer.PrayerSettings
 import com.batoulapps.adhan2.CalculationMethod
 import org.junit.After
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNotEquals
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
@@ -171,6 +174,53 @@ class ScheduleTest {
         assertEquals(AlarmScheduler.TEST_ID, AlarmScheduler.armedId(context))
         assertEquals(due, AlarmScheduler.dueAt(context))
         assertEquals(due, androidAlarm())
+    }
+
+    /** What a TV does when it force-stops the app: Android's alarm goes, and what the app saved stays. */
+    private fun loseAndroidAlarm() {
+        val alarm = PendingIntent.getBroadcast(context, 0, Intent(context, AlarmReceiver::class.java), PendingIntent.FLAG_IMMUTABLE)
+        context.getSystemService(AlarmManager::class.java).cancel(alarm)
+        alarm.cancel()
+    }
+
+    @Test fun theNudgeArmsAgainWhenAndroidLostTheAlarm() {
+        SettingsStore.save(context, settings)
+        val before = expected()
+        loseAndroidAlarm()
+        assertFalse(AlarmScheduler.alarmIsSet(context))
+        receive(AlarmScheduler.ACTION_NUDGE)
+        assertTrue(AlarmScheduler.alarmIsSet(context))
+        assertArmed(before)
+    }
+
+    @Test fun theNudgeArmsAgainWhenTheArmedTimeHasLongPassed() {
+        SettingsStore.save(context, settings)
+        AlarmScheduler.arm(context, System.currentTimeMillis() - 3_600_000L, "stale")
+        receive(AlarmScheduler.ACTION_NUDGE)
+        assertArmed(expected())
+    }
+
+    @Test fun theNudgeLeavesAGoodAlarmAlone() {
+        SettingsStore.save(context, settings)
+        val log = context.getExternalFilesDir(null)!!.resolve("events.txt")
+        val before = log.takeIf { it.exists() }?.readText().orEmpty()
+        receive(AlarmScheduler.ACTION_NUDGE)
+        assertArmed(expected())
+        assertFalse(log.readText().removePrefix(before).contains("Repair"))
+    }
+
+    @Test fun theNudgeDoesNothingBeforeALocationIsAccepted() {
+        receive(AlarmScheduler.ACTION_NUDGE)
+        assertNull(AlarmScheduler.dueAt(context))
+    }
+
+    @Test fun theNudgeKeepsItselfSet() {
+        receive(Intent.ACTION_BOOT_COMPLETED)
+        val nudge = PendingIntent.getBroadcast(
+            context, 2, Intent(context, RearmReceiver::class.java).setAction(AlarmScheduler.ACTION_NUDGE),
+            PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_NO_CREATE,
+        )
+        assertNotNull(nudge)
     }
 
     @Test fun settingsSurviveBeingSavedAndLoaded() {

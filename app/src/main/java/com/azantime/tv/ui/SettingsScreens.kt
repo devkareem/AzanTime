@@ -52,7 +52,9 @@ import com.azantime.tv.AlarmScheduler
 import com.azantime.tv.AppModel
 import com.azantime.tv.AzanTrigger
 import com.azantime.tv.Backdrop
+import com.azantime.tv.ClockGuard
 import com.azantime.tv.History
+import com.azantime.tv.KeeperService
 import com.azantime.tv.Outcome
 import com.azantime.tv.Screen
 import com.azantime.tv.audio.Catalog
@@ -406,7 +408,9 @@ private fun ReadySection(m: AppModel) {
     val history = remember(tick) { History.read(context) }
     val overlay = remember(tick) { Settings.canDrawOverlays(context) }
     val exact = remember(tick) { context.getSystemService(AlarmManager::class.java).canScheduleExactAlarms() }
-    val clock = remember(tick) { Settings.Secure.getString(context.contentResolver, "enabled_notification_listeners").orEmpty().contains(context.packageName) }
+    val clockAllowed = remember(tick) { ClockGuard.allowed(context) }
+    val clockRunning = remember(tick) { KeeperService.running }
+    val clock = clockAllowed && clockRunning
     val kept = remember(tick, m.recordingsVersion, m.choices) {
         m.store.isKept(Kind.AZAN, m.choices.azan) && m.store.isKept(Kind.FAJR, m.choices.fajrAzan) && (!m.choices.duaOn || m.store.isKept(Kind.DUA, m.choices.dua))
     }
@@ -417,7 +421,7 @@ private fun ReadySection(m: AppModel) {
     Heading("هل التلفاز جاهز للأذان؟")
     Check(overlay, "الظهور فوق التطبيقات", "ليظهر الأذان فوق أي تطبيق يعمل", if (overlay) "مسموح" else "غير مسموح، أعد تشغيل برنامج التثبيت من الكمبيوتر")
     Check(exact, "المنبّه الدقيق", "ليبدأ الأذان في وقته", if (exact) "مسموح" else "غير مسموح")
-    Check(clock, "ساعة التطبيق في وضع الاستعداد", "ليُرفع الأذان في وقته والتلفاز مطفأ", if (clock) "تعمل" else "متوقفة، أعد تشغيل برنامج التثبيت من الكمبيوتر")
+    Check(clock, "ساعة التطبيق في وضع الاستعداد", "ليُرفع الأذان في وقته والتلفاز مطفأ", if (clock) "تعمل" else if (clockAllowed) "تُعاد الآن، انتظر لحظات" else "متوقفة، أعد تشغيل برنامج التثبيت من الكمبيوتر")
     if (tcl) Check(played, "التشغيل التلقائي في TCL", "يُسمح به من الكمبيوتر أثناء التثبيت", if (played) "يعمل" else "غير مؤكد")
     Check(kept, "تسجيلات الأذان والدعاء", "محفوظة على التلفاز لتعمل دون إنترنت", if (kept) "محفوظة" else "جارٍ التنزيل")
     Check(woke, "الإيقاظ من وضع الاستعداد", "يؤكده الاختبار أدناه", if (woke) "نجح" else "لم يُختبر")

@@ -49,6 +49,13 @@ tv appops set "$APP" SYSTEM_ALERT_WINDOW allow
 for op in AUTO_START APP_AUTO_START ASSOC_START APP_ASSOC_START; do tv appops set "$APP" "$op" allow >/dev/null 2>&1 || true; done
 # Keeps the app's clock running in standby. The app turns off every notification type, so it receives none.
 tv cmd notification allow_listener "$APP/$APP.KeeperService"
+# TCL turns every app's alarm into the kind Android may hold back while the screen is off, by up to an hour, so an
+# azan in standby could be late or skipped. This tells Android not to hold alarms back. It applies to every app on the
+# TV, and a TV software update may reset it. To undo:
+#   adb shell device_config delete alarm_manager delay_nonwakeup_alarms_while_screen_off
+if [[ "$(tv getprop ro.product.manufacturer)" == *TCL* ]]; then
+  tv device_config put alarm_manager delay_nonwakeup_alarms_while_screen_off false >/dev/null 2>&1 || true
+fi
 # Android saves these grants to storage only later, so a power cut soon after installing would lose them.
 tv appops write-settings >/dev/null
 # Opened once so Android delivers restart events to it. An update of an app that was opened before does not need
@@ -64,6 +71,7 @@ if grep -q 'SYSTEM_ALERT_WINDOW: allow' <<<"$OPS"; then echo "  yes  appear over
 if [[ "$(tv getprop ro.product.manufacturer)" == *TCL* ]]; then
   if grep -qE '(APP_)?AUTO_START: allow' <<<"$OPS"; then echo "  yes  start after a restart (TCL)"; else echo "  NO   start after a restart (TCL)"; ok=1; fi
   if grep -qE '(APP_)?ASSOC_START: allow' <<<"$OPS"; then echo "  yes  start for its own alarm (TCL)"; else echo "  NO   start for its own alarm (TCL)"; ok=1; fi
+  if tv dumpsys alarm | grep -q 'delay_nonwakeup_alarms_while_screen_off=false'; then echo "  yes  alarms on time in standby (TCL)"; else echo "  NO   alarms on time in standby (TCL)"; ok=1; fi
 fi
 sleep 2 # Android writes this setting a moment after the command returns.
 if tv settings get secure enabled_notification_listeners | grep -q "$APP/"; then echo "  yes  clock kept running in standby"; else echo "  NO   clock kept running in standby"; ok=1; fi

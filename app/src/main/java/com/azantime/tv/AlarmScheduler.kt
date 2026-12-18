@@ -4,6 +4,7 @@ import android.app.AlarmManager
 import android.app.PendingIntent
 import android.content.Context
 import android.content.Intent
+import android.os.SystemClock
 
 /**
  * Keeps exactly one event armed. Its time and name are also saved, because Android forgets alarms when the TV restarts.
@@ -17,6 +18,11 @@ object AlarmScheduler {
 
     /** The name used by the test button, which belongs to no prayer. */
     const val TEST_ID = "test"
+
+    const val ACTION_NUDGE = "com.azantime.tv.NUDGE"
+
+    /** How often the app is started again if the TV has closed it. Needs no precision. */
+    private const val NUDGE_MS = 15 * 60_000L
 
     fun arm(context: Context, dueAt: Long, id: String = TEST_ID) {
         prefs(context).edit().putLong(KEY_DUE_AT, dueAt).putString(KEY_ID, id).commit()
@@ -47,6 +53,26 @@ object AlarmScheduler {
         prefs(context).edit().remove(KEY_DUE_AT).remove(KEY_ID).commit()
         alarmManager(context).cancel(fire(context, 0))
     }
+
+    /**
+     * A regular wake-up for [RearmReceiver], so a closed app comes back and can put its clock and alarm back.
+     * Android repeats it by itself, so one that is never delivered does not end the series. Set only when missing,
+     * which is after an install, a restart, or the TV force-stopping the app.
+     */
+    fun armNudge(context: Context) {
+        val intent = Intent(context, RearmReceiver::class.java).setAction(ACTION_NUDGE)
+        if (PendingIntent.getBroadcast(context, 2, intent, PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_NO_CREATE) != null) return
+        alarmManager(context).setInexactRepeating(
+            AlarmManager.ELAPSED_REALTIME_WAKEUP, SystemClock.elapsedRealtime() + NUDGE_MS, NUDGE_MS,
+            PendingIntent.getBroadcast(context, 2, intent, PendingIntent.FLAG_IMMUTABLE),
+        )
+    }
+
+    /** True while Android still holds the alarm for what is armed. A TV that force-stops the app throws it away. */
+    fun alarmIsSet(context: Context): Boolean = PendingIntent.getBroadcast(
+        context, 0, Intent(context, AlarmReceiver::class.java),
+        PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_NO_CREATE,
+    ) != null
 
     private fun fire(context: Context, dueAt: Long) = PendingIntent.getBroadcast(
         context, 0,

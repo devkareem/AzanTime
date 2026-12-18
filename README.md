@@ -95,6 +95,7 @@ The script builds the app, installs it, and grants what the TV's menus do not of
 | Appear over other apps | So the azan can open over whatever is playing |
 | Notification access | Android keeps the app's clock running in standby. The app turns off every notification type and reads none. |
 | TCL auto start and associated start | So TCL's software lets the app start after a restart and for its own alarm |
+| Alarms on time in standby (TCL only) | TCL holds every app's alarms back while the screen is off, by up to an hour. This TV-wide setting stops that, for all apps. A TV software update may reset it; run the script again. |
 
 It ends with a checklist that should read **yes** on every line. Run it again at any time to update the app or to repair it after a TV software update. Add `--quiet` to update without opening the app on the TV.
 
@@ -124,8 +125,8 @@ This is a young project, built for one household's TV and shared in case it is u
 
 | | |
 |---|---|
-| Tested | 88 unit tests and 15 on-device tests. Every feature run by hand on a Google TV emulator (Android 14). On a TCL Google TV: the azan over YouTube and from one minute of standby. |
-| Not yet tested | Long standby (hours, overnight), recovery after a power cut, HDMI inputs, the screensaver, a real USB drive, any TV brand other than TCL |
+| Tested | 93 unit tests and 20 on-device tests. Every feature run by hand on a Google TV emulator (Android 14). On a TCL Google TV: the azan over YouTube and from standby. Fajr after a night in standby played, 4 minutes late; the fix for that is in and waiting for its second night. |
+| Not yet tested | Recovery after a power cut, HDMI inputs, the screensaver, a real USB drive, any TV brand other than TCL |
 | Known limits | Android 14 or newer only. Arabic interface only. Installed from a computer, not from an app store. |
 
 If you try it on another TV, an issue saying what worked and what did not is very welcome.
@@ -137,14 +138,14 @@ If you try it on another TV, an issue saying what worked and what did not is ver
 ```
 
 ```bash
-./gradlew connectedDebugAndroidTest
+ANDROID_SERIAL=emulator-5554 ./gradlew connectedDebugAndroidTest
 ```
 
 ```bash
 tools/check_sources.sh
 ```
 
-The first runs the unit tests on your computer, the second needs a running emulator or TV, and the third checks that every recording address still answers and still matches its fingerprint.
+The first runs the unit tests on your computer. The second needs a running emulator and refuses to run on anything else, because it erases the app's settings and removes the app. The third checks that every recording address still answers and still matches its fingerprint.
 
 | Folder | What is in it |
 |---|---|

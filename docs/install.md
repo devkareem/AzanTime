@@ -25,6 +25,7 @@ The script installs the app and grants what the TV's own menus do not offer:
 | Appear over other apps | So the azan can open over whatever is playing |
 | Notification access | Android keeps the app's clock running in standby. The app turns off every notification type and receives none. |
 | TCL auto start and associated start | So TCL's software lets the app start after a restart and for its own alarm |
+| Alarms on time in standby (TCL only) | TCL holds every app's alarms back while the screen is off, by up to an hour. This TV-wide setting stops that, for all apps. A TV software update may reset it; run the script again. |
 
 It ends with a list that should read **yes** on every line. It is safe to run again at any time, and running it is also how to update the app or to repair it after a TV software update.
 
@@ -38,7 +39,9 @@ Then open الإعدادات → الجاهزية and press **جرّب الأذ�
 
 Turn **USB debugging** off again if you like. The app keeps working. You will need it on again to update.
 
-To remove the app: Settings → Apps → الأذان → Uninstall.
+To remove the app: Settings → Apps → الأذان → Uninstall. On a TCL, the alarm setting stays as the script left it; to put it back:
+
+    adb shell device_config delete alarm_manager delay_nonwakeup_alarms_while_screen_off
 
 ## If something does not play
 
