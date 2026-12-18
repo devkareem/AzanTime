@@ -26,6 +26,26 @@ The emulator has no TCL software, so it says nothing about Safety Guard, auto-st
 
 - After waking the TV, the app closes but the screen stays on until the TV's own idle timer. The requirement is standby within 15 minutes.
 
+## Google TV emulator, the full app (17 December 2026)
+
+Driven with remote keys and checked from logs and screenshots.
+
+| Test | Result |
+|---|---|
+| First run | Found the right town, armed the next prayer, fetched and checksum-verified the three recordings |
+| Real scheduled azan | Isha fired at 18:46 by itself, on time, while the radio was being tested |
+| Test azan over a playing app | Azan 190 s, then the dua 24 s, then back to the other app. Volume 4, 6, 4. |
+| Azan and dua with no internet | Both played from the kept copies |
+| Al-Kahf | Streamed, paused and resumed with the remote. An azan interrupted it and it continued from 24.8 s. |
+| Al-Kahf with no internet | Shows that it is waiting after 6 s. Back ends it. Recovery when the connection returns was not seen, because the emulator's connection could not be switched off and on. |
+| Radio | Cairo (redirects to HTTP), Nablus (HTTP), Saudi (HLS) and a world station played. An azan and Al-Kahf each silenced it and the same station returned. Leaving the app stopped it. |
+| Radio extras | Search, country filter, a station added by address, and favourites kept after a restart |
+| Settings | Every section reached by remote. Changes kept after a restart. A revoked permission was reported. |
+| Imported recording | Played as the azan after its source file was deleted |
+| Home screen | Checked in the evening, before Fajr (Cairo), in the morning (Tokyo) and after sunset (Los Angeles) |
+
+Not covered on the emulator: anything specific to the TCL, a real USB drive, and the standby setting that stops a prayer waking the TV.
+
 ## TCL Smart TV Pro, Android 14
 
 Started 17 December 2026. Build `TCL/G10_4K_US/G10:14/UTT2.250416.001/AU12`.
@@ -44,6 +64,13 @@ Started 17 December 2026. Build `TCL/G10_4K_US/G10:14/UTT2.250416.001/AU12`.
 | Unplugged for 10 seconds, app not opened | |
 | Does the screen go back to standby by itself, and after how long | |
 
+### The full app on the TV (17 December 2026, evening)
+
+- **Opened over YouTube while the TV was out of memory, the developer build stalled.** The TV has 1.9 GB of memory and its swap was full; Android was killing YouTube and Google's own voice search timed out in the same second. Our app took over 20 seconds to start, and the TV showed its "not responding" dialog (`executing service KeeperService`). No crash. Since then the app builds its players only when first used, works out the schedule off the main thread, and the TV gets an optimised, shrunk build (11 MB instead of 35 MB, starting in under half the time on the emulator).
+- **Android's low-memory killer closes the clock service every few minutes while another app is in front**, and Android restarts it within a second or two each time (`Start proc ... for service KeeperService`). The alarm is the cover for those seconds while the screen is on. It stayed alive through the one-minute standby tests; the long standby test will show whether that holds.
+- **An update during playback stops it**, and left the volume at the azan's level (8 instead of 5). The app tried to put it back from the background and the TV did not take it. The saved level is now kept until the TV has really taken it, and is retried when the app is next opened.
+- After the update the owner's location was kept and Fajr was armed for 06:06.
+
 ### What this TV does
 
 - TCL has two separate switches. `AUTO_START` covers restarts. `ASSOC_START` covers an app's own alarm starting it again. Both are needed and both are set by `scripts/install-tv.sh`.
@@ -57,3 +84,7 @@ Started 17 December 2026. Build `TCL/G10_4K_US/G10:14/UTT2.250416.001/AU12`.
 - **The processor stays on in standby almost all the time.** Statistics covering 45.9 days show 45.1 days awake, so about 18.5 hours asleep in total. The log also ran without a gap through the standby test. A process that is still alive could keep time itself, though not during those sleeps.
 - Low Power Standby was not active when checked. The TV had been up for 29 days, so its normal standby keeps Android running.
 - Idle screen timeout is 10 minutes and the sleep timeout about 19 minutes.
+
+## Google TV emulator, while taking screenshots (18 December 2026)
+
+- **The radio screen crashed the app.** The saved copy of the Quran channel list was empty, most likely because the app was stopped in the middle of saving it, and reading it failed every time the radio was opened. On a TV that closes the app often this could happen for real. The lists are now saved beside the real file and swapped in, and a damaged copy is passed over in favour of the list inside the app. Two tests cover it.

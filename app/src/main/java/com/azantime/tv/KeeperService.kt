@@ -5,6 +5,8 @@ import android.os.Handler
 import android.os.Looper
 import android.os.PowerManager
 import android.service.notification.NotificationListenerService
+import com.azantime.tv.audio.Volume
+import kotlinx.coroutines.launch
 
 /**
  * Watches the clock so an azan is on time while the TV is in standby.
@@ -29,6 +31,17 @@ class KeeperService : NotificationListenerService() {
             .apply { setReferenceCounted(false) }
         AlarmScheduler.prefs(this).registerOnSharedPreferenceChangeListener(onScheduleChanged)
         check()
+        keepRecordings()
+        if (!PlaybackActivity.isOpen) Volume(this).restore()
+    }
+
+    /** Tries again every so often until the chosen azan and dua are on the TV. */
+    private fun keepRecordings() {
+        backgroundScope.launch {
+            if (!recordings(this@KeeperService).sync(Choices.load(this@KeeperService))) {
+                handler.postDelayed(::keepRecordings, RETRY_MS)
+            }
+        }
     }
 
     private fun check() {
@@ -49,7 +62,7 @@ class KeeperService : NotificationListenerService() {
     }
 
     override fun onDestroy() {
-        handler.removeCallbacks(check)
+        handler.removeCallbacksAndMessages(null)
         AlarmScheduler.prefs(this).unregisterOnSharedPreferenceChangeListener(onScheduleChanged)
         awake.release()
         EventLog.add(this, "Clock stopped")
@@ -58,5 +71,6 @@ class KeeperService : NotificationListenerService() {
 
     private companion object {
         const val STEP_MS = 15_000L
+        const val RETRY_MS = 10 * 60_000L
     }
 }

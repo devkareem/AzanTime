@@ -38,7 +38,10 @@ object AlarmScheduler {
         return id
     }
 
-    fun armedId(context: Context): String? = prefs(context).getString(KEY_ID, null)
+    /** What is armed, or null. */
+    fun armedId(context: Context): String? =
+        // The first version armed only tests and saved no name, so a time without a name is a test from before the update.
+        prefs(context).getString(KEY_ID, null) ?: dueAt(context)?.let { TEST_ID }
 
     fun clear(context: Context) {
         prefs(context).edit().remove(KEY_DUE_AT).remove(KEY_ID).commit()

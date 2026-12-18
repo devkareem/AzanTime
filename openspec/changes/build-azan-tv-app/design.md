@@ -45,7 +45,9 @@ Constraints found in research:
 
 **5. Target and minimum SDK 34.** It matches the one target TV and avoids Android 15's tighter background rules.
 
-**6. Kotlin, Compose for TV, Media3, SharedPreferences.** This is Google's current TV toolkit, except for storage: the alarm and restart receivers must read settings at once, which DataStore does not allow. Web wrappers were rejected because the hard parts are native.
+**6. Kotlin, Compose, Media3, SharedPreferences.** Plain Compose rather than the TV component library: the screens are drawn on a fixed 1920 by 1080 canvas where one dp is one design pixel, so they match the approved design on any TV and ignore its display and font settings. Every focusable item is one small component that reads its focus straight from the focus system. Storage is not DataStore: the alarm and restart receivers must read settings at once, which DataStore does not allow. Web wrappers were rejected because the hard parts are native.
+
+**6a. An optimised build for the TV.** The `tv` build type is shrunk and optimised by R8 and is not debuggable; `scripts/install-tv.sh` builds and installs it. The TV has 1.9 GB of memory and stalled on the developer build when opened under load. Because a non-debuggable app cannot be inspected with `run-as`, the event log is written to the app's shared folder, where `adb` can read it. Emulator tests keep using the debug build.
 
 **7. `com.batoulapps.adhan:adhan2` for times.** MIT-licensed, no dependencies, offline, with Umm al-Qura, Egyptian, Muslim World League, Karachi, Dubai, Kuwait, Qatar, Singapore, Turkey, Moonsighting and North America methods. Version 0.0.5 is used because later ones need Java 21 to test; what they fix is an edge case at the date line, and a test over all bundled cities shows no effect here.
 
@@ -63,16 +65,20 @@ Constraints found in research:
   Azan and dua sources checked:
   - [Adhan Notifications, Internet Archive](https://archive.org/details/adhan.notifications): marked public domain by its uploader. Al-Qatami, Al-Hamathani, Al-Imadi, Hadj Slimane, Al-Afasy for Fajr, and the dua after the azan (30 seconds).
   - [Salaty](https://github.com/yassindaboussi/Salaty): Makkah and Madinah. [Azkar-App](https://github.com/AbdelrahmanBayoumi/Azkar-App): Muhammad Rifat. Both MIT for their code; neither states rights for the recordings.
-  - [Hisn al-Muslim](https://www.hisnmuslim.com/audio/ar/25.mp3): a second reading of the dua, from the host Quran Tab uses.
+  - [Hisn al-Muslim](https://www.hisnmuslim.com/audio/ar/25.mp3) was checked and left out: speech recognition shows it opens with the narrator's "and he says" and adds a phrase that is not in the text on screen.
+  - Every recording was transcribed with speech recognition. All three Fajr recordings contain the Fajr phrase and none of the others do; the dua matches the screen's text word for word. One old recording, Muhammad Rifat's, could not be transcribed and rests on its source's label.
+  - The app fetches the chosen recordings itself at first run, checks them against checksums recorded in `Catalog.kt`, and keeps trying until they are in place. Nothing is bundled.
   - Rejected: a CC0 library whose dua is computer-generated speech with a warning about mispronunciation.
 
 **9a. Build our own app rather than adapt Afnon.** [Afnon](https://github.com/egyjs/afnon-android-tv-launcher) (MIT) already opens an azan screen over other apps on a TCL with Android 12, which supports this approach. It differs where it matters here: its code deliberately skips the azan while the TV is asleep, Friday brings only a reminder about Al-Kahf, its documentation mentions no dua after the azan, it replaces the home screen, and it is listed as untested on Android 14. It relies on an accessibility service, which one report on the same TV model says is switched off by a power cut. Its techniques may be reused under its licence, with credit.
 
 **9b. Two radio directories.** Quran channels come from mp3quran's public list (178 channels, Arabic names, hosted on `qurango.net`), plus national stations in Cairo, Saudi Arabia, Qatar and Nablus. Everything else comes from [Radio Browser](https://www.radio-browser.info), a free community directory of about 69,000 stations with no key. Three of its four server names returned errors during research and one worked, so the app tries each server and keeps the last good list. Streams are MP3, AAC or HLS, which Media3 plays.
 
-**9c. Radio only while the app is showing.** Playing behind other apps needs a background service, which TCL's firmware may refuse or kill (decision 2). It can be added later if the TV tests show it is reliable.
+**9c. Radio only while the app is showing, with redirects allowed.** Cairo's Quran radio hands its secure address on to a plain one, which the player refuses unless told otherwise, and Nablus broadcasts only over plain HTTP, so both are permitted for radio. Playing behind other apps needs a background service, which TCL's firmware may refuse or kill (decision 2). It can be added later if the TV tests show it is reliable.
 
-**9d. Bundled photos, blended with two image layers.** About 20 photos at 1920 by 1080 take roughly 8 MB. Only the current and next photo are in memory, since these TVs have about 2 GB. Photos come from Wikimedia Commons under public domain, CC0, CC BY or CC BY-SA, with credits in the app. Quran Tab's own images are not used. A fixed dark layer sits between photo and text. Quran Tab bundles six and fetches more daily; bundling all of ours keeps the azan screen independent of the internet.
+**9d. Bundled photos, blended with two image layers.** The 20 photos at 1920 by 1080 take 7.8 MB. Only the current and next photo are in memory, since these TVs have about 2 GB. Photos come from Wikimedia Commons under public domain, CC0, CC BY or CC BY-SA, with credits in the app. Quran Tab's own images are not used. A fixed dark layer sits between photo and text, and a test measures the real photos against the real numbers: the lightest setting that keeps every word at 4.5 to 1 over all 20 is used, which is darker than the mock-up. Quran Tab bundles six and fetches more daily; bundling all of ours keeps the azan screen independent of the internet.
+
+**9e. Volume follows the household.** The owner's TV runs from 0 to 100 and is normally at 5, so a fixed share of the maximum is far too loud. With no level chosen, an azan plays 1.4 times the current level and never below 8 percent; Fajr plays at the current level. The level and mute state are saved before raising, so they are restored even if the app is closed mid-azan.
 
 **10. One state machine for a session.** Azan, dua, recitation and radio share one sequence, so priority, resume, volume restore and stop are handled in one tested place.
 
@@ -83,6 +89,8 @@ Constraints found in research:
 - [Grants made over ADB are lost if the TV restarts before Android saves them, confirmed on the emulator] → The install script forces them to storage.
 - [A firmware update resets permissions] → Readiness detects what it can, and the install script can be rerun.
 - [Some video apps keep playing sound after losing focus] → Covering the app normally pauses it; test the apps the household uses.
+- [The clock service is closed for a second or two at a time by Android's low-memory killer, seen every few minutes on the TV while another app is in front] → Android restarts it at once, and the alarm covers the screen-on case. If the standby tests show gaps, run the clock in its own small process.
+- [The clock service keeps the processor awake] → It holds a wake lock whenever an azan is armed, which is always. This TV's processor is awake about 98 percent of standby anyway; measure standby power if it matters.
 - [Waking the house at Fajr] → Wake and volume are set per prayer, with a lower default volume for Fajr.
 - [A streaming host changes its addresses or disappears] → Several reciters and a second host are listed in one updatable file, and readiness tests them.
 - [A recording is not what its title says] → Every file is listened to in full before it is bundled; files are pinned by checksum.

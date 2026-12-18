@@ -9,3 +9,5 @@ local.properties
 *.mp3
 *.ogg
 *.m4a
+.vscode/
+.kotlin/

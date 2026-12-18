@@ -3,18 +3,27 @@
 #   scripts/install-tv.sh 192.168.1.50          a TV on the same Wi-Fi
 #   scripts/install-tv.sh 192.168.1.50:37123    with a port, for Wireless debugging
 #   scripts/install-tv.sh emulator-5554         an emulator or USB device
+#   scripts/install-tv.sh 192.168.1.50 --quiet  update without opening the app on the TV
 # Safe to run again at any time, for example after a TV update resets a permission.
 set -euo pipefail
 
 APP=com.azantime.tv
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
-APK="$ROOT/app/build/outputs/apk/debug/app-debug.apk"
+APK="$ROOT/app/build/outputs/apk/tv/app-tv.apk"
 ADB="$(command -v adb || echo "$HOME/Library/Android/sdk/platform-tools/adb")"
 TARGET="${1:-}"
+QUIET="${2:-}"
 
 [ -n "$TARGET" ] || { echo "Give the TV's IP address, for example: scripts/install-tv.sh 192.168.1.50"; exit 1; }
 [ -x "$ADB" ] || { echo "adb was not found. Install Android Studio's platform tools."; exit 1; }
-[ -f "$APK" ] || { echo "Building the app first..."; (cd "$ROOT" && ./gradlew -q :app:assembleDebug); }
+# A fresh clone has no local.properties, so point Gradle at the usual SDK folder unless one is already set.
+if [ -z "${ANDROID_HOME:-}" ] && [ ! -f "$ROOT/local.properties" ]; then
+  for sdk in "$HOME/Library/Android/sdk" "$HOME/Android/Sdk"; do
+    [ -d "$sdk" ] && export ANDROID_HOME="$sdk" && break
+  done
+fi
+echo "Building the app..."
+(cd "$ROOT" && ./gradlew -q :app:assembleTv) || exit 1
 
 if [[ "$TARGET" =~ ^[0-9.]+(:[0-9]+)?$ ]]; then
   [[ "$TARGET" == *:* ]] || TARGET="$TARGET:5555"
@@ -42,8 +51,10 @@ for op in AUTO_START APP_AUTO_START ASSOC_START APP_ASSOC_START; do tv appops se
 tv cmd notification allow_listener "$APP/$APP.KeeperService"
 # Android saves these grants to storage only later, so a power cut soon after installing would lose them.
 tv appops write-settings >/dev/null
-# Opened once so Android delivers restart events to it.
-tv am start -n "$APP/.MainActivity" >/dev/null
+# Opened once so Android delivers restart events to it. An update of an app that was opened before does not need
+# that, and --quiet leaves the TV alone, as when someone is watching it.
+if [ "$QUIET" = "--quiet" ]; then echo "Not opened. Open the app on the TV when convenient."
+else tv am start -n "$APP/.MainActivity" >/dev/null; fi
 
 echo
 echo "Permissions now in place:"
@@ -54,6 +65,7 @@ if [[ "$(tv getprop ro.product.manufacturer)" == *TCL* ]]; then
   if grep -qE '(APP_)?AUTO_START: allow' <<<"$OPS"; then echo "  yes  start after a restart (TCL)"; else echo "  NO   start after a restart (TCL)"; ok=1; fi
   if grep -qE '(APP_)?ASSOC_START: allow' <<<"$OPS"; then echo "  yes  start for its own alarm (TCL)"; else echo "  NO   start for its own alarm (TCL)"; ok=1; fi
 fi
+sleep 2 # Android writes this setting a moment after the command returns.
 if tv settings get secure enabled_notification_listeners | grep -q "$APP/"; then echo "  yes  clock kept running in standby"; else echo "  NO   clock kept running in standby"; ok=1; fi
 if tv dumpsys tv_input | grep -q "$APP/.PlaceholderInputService"; then echo "  yes  restart after a power cut helper"; else echo "  NO   restart after a power cut helper"; ok=1; fi
 exit $ok

@@ -25,5 +25,6 @@ object EventLog {
     fun read(context: Context): List<String> =
         file(context).takeIf { it.exists() }?.readLines().orEmpty()
 
-    private fun file(context: Context) = File(context.filesDir, "events.txt")
+    /** In the app's own shared folder, so a computer can read it over ADB from a build that cannot be debugged. */
+    private fun file(context: Context) = File(context.getExternalFilesDir(null) ?: context.filesDir, "events.txt")
 }

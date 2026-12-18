@@ -60,6 +60,10 @@ The system SHALL pause the recitation for an azan and its dua, then continue fro
 ### Requirement: The recitation can be controlled
 The system SHALL let the viewer pause, resume and end the recitation with the remote.
 
+#### Scenario: Started by hand
+- **WHEN** the viewer chooses to play the surah now from settings
+- **THEN** it plays at once, whatever the day
+
 #### Scenario: Ended by the viewer
 - **WHEN** the viewer ends the recitation
 - **THEN** it does not start again by itself until the next Friday window

@@ -43,7 +43,7 @@ The system SHALL stop playback immediately when the viewer presses Back or selec
 - **THEN** the sound stops and the azan screen closes
 
 ### Requirement: Volume is set per prayer and restored
-The system SHALL play each prayer at its own volume level and SHALL restore the previous volume and mute state afterwards.
+The system SHALL play each prayer at the level chosen for it, or just above the household's current level when none is chosen, and SHALL restore the previous volume and mute state afterwards.
 
 #### Scenario: Quiet household
 - **WHEN** the household normally listens at level 5 of 100 and has not changed the azan volume
@@ -79,7 +79,7 @@ The system SHALL play the azan and the dua from the kept copies at prayer time.
 - **THEN** the previous recording stays in use and the viewer is told
 
 ### Requirement: Viewers can add their own recordings
-The system SHALL let the viewer add an azan or dua recording from a USB drive.
+The system SHALL let the viewer add an azan recording from a USB drive.
 
 #### Scenario: USB recording
 - **WHEN** the viewer picks an audio file from a USB drive

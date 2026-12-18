@@ -88,5 +88,26 @@ class NextEventTest {
         assertEquals(LocalTime.of(12, 14), next("2026-11-01T12:00").clock())
     }
 
+    @Test fun `reads the prayer out of an event's name`() {
+        assertEquals(Prayer.MAGHRIB, NextEvent.prayerOf("2026-12-17/MAGHRIB"))
+        assertNull(NextEvent.prayerOf("2026-12-18/KAHF"))
+        assertNull(NextEvent.prayerOf("test"))
+        assertTrue(NextEvent.isKahf("2026-12-18/KAHF") && NextEvent.isKahf("2026-12-18/NOW/KAHF") && !NextEvent.isKahf("2026-12-17/ASR"))
+    }
+
+    @Test fun `after a day unplugged, everything that passed is missed and nothing else`() {
+        val missed = NextEvent.missed(at("2026-12-17T12:00"), at("2026-12-18T12:00"), settings, played = setOf("2026-12-17/ASR"))
+        assertEquals(
+            listOf("2026-12-17/DHUHR", "2026-12-17/MAGHRIB", "2026-12-17/ISHA", "2026-12-18/FAJR", "2026-12-18/KAHF"),
+            missed.map { it.id },
+        )
+    }
+
+    @Test fun `a prayer still within five minutes is not yet missed`() {
+        val asr = PrayerCalculator.day(LocalDate.parse("2026-12-17"), settings)[Prayer.ASR]
+        assertEquals(emptyList<Event>(), NextEvent.missed(asr.minusSeconds(60), asr + Duration.ofMinutes(4), settings, emptySet()))
+        assertEquals(1, NextEvent.missed(asr.minusSeconds(60), asr + Duration.ofMinutes(6), settings, emptySet()).size)
+    }
+
     @Test fun `nothing to play when everything is off`() = assertNull(next("2026-12-17T12:00", settings.copy(enabled = emptySet(), kahf = null)))
 }

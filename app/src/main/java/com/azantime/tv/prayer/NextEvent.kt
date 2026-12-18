@@ -26,6 +26,11 @@ object NextEvent {
 
     private const val DAYS_AHEAD = 8L
 
+    /** The prayer in an azan's id, or null for Al-Kahf and tests. */
+    fun prayerOf(id: String): Prayer? = Prayer.entries.firstOrNull { it.name == id.substringAfter('/', "") }
+
+    fun isKahf(id: String): Boolean = id.endsWith("/KAHF")
+
     /** The next thing to play, leaving out anything in [played] and anything already too late. */
     fun after(now: Instant, settings: PrayerSettings, played: Set<String> = emptySet()): Event? {
         val today = now.atZone(settings.place.zone).toLocalDate()
@@ -34,6 +39,16 @@ object NextEvent {
             .flatMap { events(today.plusDays(it), settings) }
             .filter { it.at >= now - TOO_LATE && it.id !in played }
             .minByOrNull { it.at }
+    }
+
+    /** What should have played after [from] but is now too late, oldest first. */
+    fun missed(from: Instant, now: Instant, settings: PrayerSettings, played: Set<String>): List<Event> {
+        val first = from.atZone(settings.place.zone).toLocalDate()
+        val last = now.atZone(settings.place.zone).toLocalDate()
+        return generateSequence(maxOf(first, last.minusDays(2))) { it.plusDays(1) }.takeWhile { it <= last }
+            .flatMap { events(it, settings) }
+            .filter { it.at >= from && it.at < now - TOO_LATE && it.id !in played }
+            .sortedBy { it.at }.toList()
     }
 
     private fun events(date: LocalDate, settings: PrayerSettings): List<Event> {
